@@ -192,52 +192,6 @@ These are the supplied final result figures for the illustrated parameter settin
 
 Research code: Sarp Feykun Şener, ECOS Lab, Bilkent University, UNAM (2023). The publication credits the [MMF-simulation](https://github.com/szuyul/MMF-simulation) project by S. Y. Lee for fiber-mode simulation tools.
 
-## A faster numerical formulation
-
-When revisiting this work several years after writing the original MATLAB code, with the help of ChatGPT (GPT), I realized that the transmission-matrix calculation could be substantially simplified. The original implementation follows the experimental procedure of sending a complete set of Hadamard patterns through the fiber. In a numerical simulation, however, the modal fields and propagation constants are already known, so this procedure is not necessary.
-
-Let $M$ be the matrix of sampled fiber modes, $D=\operatorname{diag}(e^{-i\beta_n L})$ the diagonal propagation matrix, and $H$ the normalized Hadamard matrix. Propagating the Hadamard input patterns gives $T_{\mathrm H}=MDM^\dagger H$. Since $HH^\dagger=I$, the spatial transmission matrix can be obtained directly:
-
-$$T=T_{\mathrm H}H^\dagger=MDM^\dagger.$$
-
-In MATLAB:
-
-```matlab
-D = diag(exp(-1i*beta_arr(:)*fiber_L));
-T1 = M*D*M';
-```
-
-The calculation can be reduced further because the memory operator in this simulation is evaluated in the modal basis. Defining the Gram matrix $G=M^\dagger M$ gives
-
-$$T_{1M}=M^\dagger TM=GDG.$$
-
-Similarly, for the circular translation operator $P_j$, defining $A_j=M^\dagger P_jM$ gives
-
-$$T_{2M}(j)=M^\dagger P_jTP_j^\dagger M=A_jDA_j^\dagger.$$
-
-The translated matrices can therefore be computed by shifting the mode profiles rather than the full spatial transmission matrix:
-
-```matlab
-D = diag(exp(-1i*beta_arr(:)*fiber_L));
-G = M'*M;
-T1M = G*D*G;
-
-pixel_indices = reshape(1:N, sqrt(N), sqrt(N));
-T2M = complex(zeros(size(M,2), size(M,2), numel(jlist)));
-
-for j = 1:numel(jlist)
-    p = circshift(pixel_indices, [jlist(j), 0]);
-    A = M'*M(p(:),:);
-    T2M(:,:,j) = A*D*A';
-end
-```
-
-For the default simulation ($N=4096$ spatial pixels and 159 modes), each projected matrix contains 25,281 elements instead of 16,777,216 in the full spatial matrix, approximately 664 times fewer. A complex double-precision matrix of these sizes requires about 0.39 MiB and 256 MiB, respectively. These are storage comparisons, not measured execution-speed improvements.
-
-This is an algebraically equivalent formulation for the ideal modal propagation model used here, up to numerical roundoff. In particular, retaining $G$ avoids assuming that the sampled modes are perfectly orthonormal. The shortcut relies on the known modal factorization of $T$ and cannot in general be applied directly to an arbitrary experimentally measured transmission matrix.
-
-The scripts in this repository retain the original Hadamard-based transmission-matrix construction. The alternative above is provided for readers interested in a more computationally efficient implementation; it is not an active option in the supplied scripts.
-
 ## Selected references
 
 1. S. F. Şener, M. Ercan and H. Yılmaz, “Encoding radial correlations in multimode fibers with wavefront shaping,” Section 23 in J. Rosen *et al.*, [Roadmap on computational methods in optical imaging and holography [invited]](https://doi.org/10.1007/s00340-024-08280-3), *Applied Physics B* **130**, 166 (2024).
